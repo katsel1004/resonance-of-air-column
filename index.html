@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ⅲ-05. 정상파 — 정상파를 이용한 음파의 진행 속력 측정하기</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Noto Sans KR & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX CDN (전역 수식 및 물리량 렌더링) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* KaTeX 폰트 크기 및 정렬 미세 조정 */
+    .katex {
+      font-size: 1.03em;
+    }
+    /* KaTeX 내부 한글(\text{평균}, \text{이론} 등) 깨짐 및 글꼴 불일치 방지 */
+    .katex .hangul_fallback,
+    .katex .mord.text {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif !important;
+      font-size: 0.88em;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .katex-sm .katex {
+      font-size: 0.88em;
+    }
+    .katex-xs .katex {
+      font-size: 0.78em;
+    }
+    .katex-lg .katex {
+      font-size: 1.15em;
+    }
+
+    /* 캔버스 오버레이 레이어 */
+    #katex-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .overlay-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      line-height: 1;
+      transition: opacity 0.15s ease;
+    }
+
+    /* 커스텀 레인지 슬라이더 스타일 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 9999px;
+      background: #cbd5e1;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
+    }
+
+    /* 토스트 알림 애니메이션 */
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 14px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.25s ease forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 상단 헤더 영역 ==================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- 교과서 단원 및 탐구 제목 -->
+      <div>
+        <div class="flex flex-wrap items-center gap-2 mb-1">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
+            비상교육 고등학교 『역학과 에너지』 112~113쪽
+          </span>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+            Ⅲ-05. 정상파 탐구 활동
+          </span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+          정상파를 이용한 음파의 진행 속력 측정하기
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+          목표: 공명에 의한 정상파의 파장($\lambda$)을 측정하여 공기 중에서 음파의 진행 속력($v = f\lambda_{\text{평균}}$)을 구할 수 있다.
+        </p>
+      </div>
+
+      <!-- 상단 주요 기능 버튼 그룹 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- 탐구 모드 / 시연 모드 전환 -->
+        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="group" aria-label="실험 모드 전환">
+          <button id="btn-mode-inquiry" type="button"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-blue-700 shadow-sm">
+            탐구 모드
+          </button>
+          <button id="btn-mode-demo" type="button"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900">
+            시연 모드 (파형 보기)
+          </button>
+        </div>
+
+        <!-- 교과서 예시 데이터 불러오기 -->
+        <button id="btn-load-preset" type="button"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          교과서 예시 데이터 입력
+        </button>
+
+        <!-- 정답 보기 토글 버튼 -->
+        <button id="btn-toggle-answer" type="button"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500 text-white hover:bg-amber-600 shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span id="btn-answer-label">정답 보기</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 메인 2단 분할 레이아웃 ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- ==================== 좌측 패널: 가상 공기 기둥 공명 장치 (6칸) ==================== -->
+    <section class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+      <!-- 장치 패널 상단 바 -->
+      <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+          <h2 class="text-sm font-bold text-slate-800">공기 기둥 공명 실험 장치</h2>
+        </div>
+
+        <!-- Web Audio 실제 소리 출력 토글 -->
+        <button id="btn-audio-toggle" type="button"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200">
+          <span id="audio-icon">🔇</span>
+          <span id="audio-status-text">소리 발생기 음향: 꺼짐</span>
+        </button>
+      </div>
+
+      <!-- 실험 안내 팁 배너 -->
+      <div class="px-4 py-2 bg-blue-50/70 border-b border-blue-100 text-xs text-blue-900 flex items-center justify-between gap-2">
+        <span>💡 오른쪽 <strong>물통</strong>을 마우스나 손가락으로 위아래로 드래그하여 수면의 위치($y$)를 조절하세요.</span>
+        <span id="resonance-indicator-badge" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white font-bold text-[11px] animate-pulse">
+          공명 상태!
+        </span>
+      </div>
+
+      <!-- 캔버스 + 전역 KaTeX 오버레이 컨테이너 -->
+      <div id="canvas-container" class="relative w-full bg-gradient-to-b from-slate-50 via-white to-slate-100 select-none touch-none" style="height: 620px;">
+        <canvas id="sim-canvas" class="block w-full h-full"></canvas>
+        <!-- 캔버스 위 물리량·단위·라벨을 KaTeX로 렌더링하는 오버레이 -->
+        <div id="katex-overlay"></div>
+      </div>
+
+      <!-- 하단 범례 및 상태 요약 -->
+      <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div>
+          관 상단($y = 0\,\text{cm}$): 열린 끝(배) &nbsp;|&nbsp; 수면($y$): 막힌 끝(마디)
+        </div>
+        <div id="mode-description-text" class="font-medium text-blue-700">
+          현재 <strong>탐구 모드</strong>: 소리 세기($\text{dB}$)가 최대가 되는 지점을 찾아보세요.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 우측 패널: 물리량 제어 및 디지털 탐구 활동지 (6칸) ==================== -->
+    <section class="lg:col-span-6 flex flex-col gap-5">
+
+      <!-- 1. 물리량 제어 패널 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+            실험 물리량 조절
+          </h2>
+          <button id="btn-reset-params" type="button"
+            class="text-xs font-medium text-slate-500 hover:text-blue-600 underline underline-offset-2">
+            기본값 복원 ($647\,\text{Hz},\; 22\,{}^{\circ}\text{C}$)
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <!-- 음파의 진동수 (f) -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+              <label for="slider-freq" class="text-xs sm:text-sm font-semibold text-slate-700">
+                음파의 진동수 ($f$)
+              </label>
+              <span id="val-freq" class="shrink-0 ml-auto px-2.5 py-0.5 rounded-lg bg-blue-100 text-blue-900 font-bold text-sm"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-freq-down" aria-label="진동수 감소"
+                class="w-9 h-9 shrink-0 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 active:scale-95 transition flex items-center justify-center">
+                -
+              </button>
+              <input type="range" id="slider-freq" min="450" max="1000" step="1" value="647" class="flex-1 min-w-0" />
+              <button type="button" id="btn-freq-up" aria-label="진동수 증가"
+                class="w-9 h-9 shrink-0 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 active:scale-95 transition flex items-center justify-center">
+                +
+              </button>
+            </div>
+            <div class="flex justify-between gap-2 text-[11px] text-slate-500 mt-1.5 px-1 sm:px-11 katex-xs whitespace-nowrap">
+              <span>$450\,\text{Hz}$</span>
+              <span>교과서 기본: $647\,\text{Hz}$</span>
+              <span>$1000\,\text{Hz}$</span>
+            </div>
+          </div>
+
+          <!-- 수면의 위치 (y) -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+              <label for="slider-y" class="text-xs sm:text-sm font-semibold text-slate-700">
+                수면의 위치 ($y$, 공기 기둥 길이)
+              </label>
+              <span id="val-y" class="shrink-0 ml-auto px-2.5 py-0.5 rounded-lg bg-sky-100 text-sky-900 font-bold text-sm"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-y-down" aria-label="수면 위로 이동"
+                class="w-9 h-9 shrink-0 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 active:scale-95 transition flex items-center justify-center">
+                ▲
+              </button>
+              <input type="range" id="slider-y" min="0" max="100" step="0.5" value="10" class="flex-1 min-w-0" />
+              <button type="button" id="btn-y-up" aria-label="수면 아래로 이동"
+                class="w-9 h-9 shrink-0 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 active:scale-95 transition flex items-center justify-center">
+                ▼
+              </button>
+            </div>
+            <div class="flex justify-between gap-2 text-[11px] text-slate-500 mt-1.5 px-1 sm:px-11 katex-xs whitespace-nowrap">
+              <span>$0.0\,\text{cm}$ (상단)</span>
+              <span>간격: $0.5\,\text{cm}$</span>
+              <span>$100.0\,\text{cm}$ (하단)</span>
+            </div>
+          </div>
+
+          <!-- 실험실 온도 (t) -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+              <label for="slider-temp" class="text-xs sm:text-sm font-semibold text-slate-700">
+                실험실 온도 ($t$)
+              </label>
+              <span id="val-temp" class="shrink-0 ml-auto px-2.5 py-0.5 rounded-lg bg-orange-100 text-orange-900 font-bold text-sm"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-temp-down" aria-label="온도 감소"
+                class="w-9 h-9 shrink-0 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 active:scale-95 transition flex items-center justify-center">
+                -
+              </button>
+              <input type="range" id="slider-temp" min="0" max="40" step="1" value="22" class="flex-1 min-w-0" />
+              <button type="button" id="btn-temp-up" aria-label="온도 증가"
+                class="w-9 h-9 shrink-0 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 active:scale-95 transition flex items-center justify-center">
+                +
+              </button>
+            </div>
+            <div class="flex justify-between gap-2 text-[11px] text-slate-500 mt-1.5 px-1 sm:px-11 katex-xs whitespace-nowrap">
+              <span>$0\,{}^{\circ}\text{C}$</span>
+              <span>교과서 기본: $22\,{}^{\circ}\text{C}$</span>
+              <span>$40\,{}^{\circ}\text{C}$</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 디지털 탐구 활동지 (결과 및 정리) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+            결과 및 정리 (탐구 활동지)
+          </h2>
+          <button id="btn-clear-table" type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 transition">
+            기록 초기화
+          </button>
+        </div>
+
+        <!-- 빠른 측정값 기록 컨트롤 -->
+        <div class="p-3 mb-4 rounded-xl bg-indigo-50/80 border border-indigo-100">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-1.5 text-xs font-bold text-indigo-950">
+              <span>기록할 실험 횟수 선택:</span>
+              <div class="inline-flex rounded-lg bg-white p-0.5 border border-indigo-200">
+                <button type="button" data-trial="0" class="trial-select-btn px-2.5 py-1 rounded-md text-xs font-bold bg-indigo-600 text-white">1회</button>
+                <button type="button" data-trial="1" class="trial-select-btn px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 hover:text-indigo-700">2회</button>
+                <button type="button" data-trial="2" class="trial-select-btn px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 hover:text-indigo-700">3회</button>
+              </div>
+            </div>
+            <span class="text-[11px] text-indigo-700">표의 칸을 직접 클릭해 수정할 수도 있습니다.</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-col="0"
+              class="record-btn py-2 px-1.5 rounded-xl bg-white border border-indigo-200 hover:border-indigo-500 hover:bg-indigo-600 hover:text-white text-indigo-900 text-xs font-semibold shadow-sm transition whitespace-nowrap">
+              수면을 $y_1$에 기록
+            </button>
+            <button type="button" data-col="1"
+              class="record-btn py-2 px-1.5 rounded-xl bg-white border border-indigo-200 hover:border-indigo-500 hover:bg-indigo-600 hover:text-white text-indigo-900 text-xs font-semibold shadow-sm transition whitespace-nowrap">
+              수면을 $y_2$에 기록
+            </button>
+            <button type="button" data-col="2"
+              class="record-btn py-2 px-1.5 rounded-xl bg-white border border-indigo-200 hover:border-indigo-500 hover:bg-indigo-600 hover:text-white text-indigo-900 text-xs font-semibold shadow-sm transition whitespace-nowrap">
+              수면을 $y_3$에 기록
+            </button>
+          </div>
+        </div>
+
+        <!-- 결과 및 정리 1: 측정 표 -->
+        <div class="mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs sm:text-sm font-semibold text-slate-800">
+            <span>1. 측정한 값들을 표에 기록해 보자.</span>
+            <span class="text-blue-700 whitespace-nowrap">• 음파의 진동수: <span id="table-freq-katex"></span></span>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-300">
+            <table class="w-full text-center border-collapse text-xs sm:text-sm whitespace-nowrap">
+              <thead>
+                <tr class="bg-slate-100 text-slate-800 border-b border-slate-300">
+                  <th rowspan="2" class="py-2 px-2.5 border-r border-slate-300 font-bold">실험 횟수</th>
+                  <th colspan="3" class="py-1.5 px-2 border-r border-slate-300 font-bold">공명 위치 ($\text{cm}$)</th>
+                  <th rowspan="2" class="py-2 px-2.5 font-bold bg-blue-50/70 text-blue-900">파장 $\lambda$ ($\text{cm}$)</th>
+                </tr>
+                <tr class="bg-slate-50 text-slate-800 border-b border-slate-300">
+                  <th class="py-1.5 px-2 border-r border-slate-300 font-semibold">$y_1$</th>
+                  <th class="py-1.5 px-2 border-r border-slate-300 font-semibold">$y_2$</th>
+                  <th class="py-1.5 px-2 border-r border-slate-300 font-semibold">$y_3$</th>
+                </tr>
+              </thead>
+              <tbody id="worksheet-tbody" class="divide-y divide-slate-200 bg-white">
+                <!-- JS에서 1~3회 행을 KaTeX 셀로 동적 렌더링 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 결과 및 정리 2 & 3: 파장의 평균값 및 음파의 진행 속력 실시간 산출 -->
+        <div class="grid grid-cols-1 gap-3 mb-4">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 overflow-x-auto">
+            <div class="text-xs sm:text-sm font-bold text-slate-800 mb-1.5">
+              2. 파장의 평균값 $\lambda_{\text{평균}}$은 얼마인가?
+            </div>
+            <div id="calc-lambda-avg" class="text-sm font-bold text-blue-700 min-h-[2rem] flex items-center"></div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 overflow-x-auto">
+            <div class="text-xs sm:text-sm font-bold text-slate-800 mb-1.5">
+              3. 음파의 진행 속력 $v = f\lambda_{\text{평균}}$은 얼마인가?
+            </div>
+            <div id="calc-speed-v" class="text-sm font-bold text-emerald-700 min-h-[2rem] flex items-center"></div>
+          </div>
+        </div>
+
+        <!-- 소통하기: 현재 실험실 온도 기반 이론 속력 비교 -->
+        <div class="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200 text-xs sm:text-sm text-slate-800">
+          <div class="font-bold text-sky-900 mb-1">
+            [소통하기] 현재 설정된 실험실 온도($t$)에서의 이론 속력과 비교
+          </div>
+          <div id="calc-temp-compare" class="leading-relaxed break-keep"></div>
+        </div>
+      </div>
+
+      <!-- ==================== 3. 정답 보기 패널 (토글) ==================== -->
+      <div id="answer-panel" class="hidden bg-amber-50/80 rounded-2xl border-2 border-amber-300 shadow-md p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-amber-200 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-xs font-bold">교과서 모범 해설</span>
+            <h3 class="text-sm sm:text-base font-bold text-amber-950">결과 및 정리 · 결론 도출 · 소통하기</h3>
+          </div>
+          <button id="btn-close-answer" type="button" class="text-xs font-semibold text-amber-800 hover:text-amber-950">
+            닫기 ✕
+          </button>
+        </div>
+
+        <!-- 정답 1: 결과 및 정리 1 -->
+        <div class="bg-white rounded-xl p-3.5 border border-amber-200">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-900 mb-1.5">1. 측정한 값들을 표에 기록해 보자.</h4>
+          <p class="text-xs sm:text-sm text-sky-700 font-semibold mb-2">• 음파의 진동수: $647\,\text{Hz}$</p>
+          <div class="overflow-x-auto rounded-lg border border-slate-300">
+            <table class="w-full text-center border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-300">
+                  <th rowspan="2" class="py-1.5 px-2 border-r border-slate-300 font-bold">실험 횟수</th>
+                  <th colspan="3" class="py-1 px-2 font-bold">공명 위치 ($\text{cm}$)</th>
+                </tr>
+                <tr class="bg-slate-50 border-b border-slate-300">
+                  <th class="py-1 px-2 border-r border-slate-300">$y_1$</th>
+                  <th class="py-1 px-2 border-r border-slate-300">$y_2$</th>
+                  <th class="py-1 px-2">$y_3$</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 text-sky-700 font-semibold">
+                <tr>
+                  <td class="py-1.5 border-r border-slate-300 text-slate-900 font-bold">1</td>
+                  <td class="py-1.5 border-r border-slate-300">$12\,\text{cm}$</td>
+                  <td class="py-1.5 border-r border-slate-300">$36\,\text{cm}$</td>
+                  <td class="py-1.5">$64\,\text{cm}$</td>
+                </tr>
+                <tr>
+                  <td class="py-1.5 border-r border-slate-300 text-slate-900 font-bold">2</td>
+                  <td class="py-1.5 border-r border-slate-300">$13\,\text{cm}$</td>
+                  <td class="py-1.5 border-r border-slate-300">$39\,\text{cm}$</td>
+                  <td class="py-1.5">$66\,\text{cm}$</td>
+                </tr>
+                <tr>
+                  <td class="py-1.5 border-r border-slate-300 text-slate-900 font-bold">3</td>
+                  <td class="py-1.5 border-r border-slate-300">$12\,\text{cm}$</td>
+                  <td class="py-1.5 border-r border-slate-300">$37\,\text{cm}$</td>
+                  <td class="py-1.5">$65\,\text{cm}$</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 정답 2 & 3 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-white rounded-xl p-3.5 border border-amber-200">
+            <h4 class="text-xs sm:text-sm font-bold text-slate-900 mb-2">2. 파장의 평균값 $\lambda_{\text{평균}}$은 얼마인가?</h4>
+            <ul class="space-y-1 text-xs sm:text-sm text-sky-700 font-semibold">
+              <li>➔ 실험 1: $52\,\text{cm}$</li>
+              <li>➔ 실험 2: $53\,\text{cm}$</li>
+              <li>➔ 실험 3: $53\,\text{cm}$</li>
+              <li class="pt-1 border-t border-slate-100 text-blue-800 font-bold">
+                평균: $\lambda_{\text{평균}} = 52.67\,\text{cm}$ ($0.5267\,\text{m}$)
+              </li>
+            </ul>
+          </div>
+
+          <div class="bg-white rounded-xl p-3.5 border border-amber-200">
+            <h4 class="text-xs sm:text-sm font-bold text-slate-900 mb-2">3. 음파의 진행 속력 $v = f\lambda_{\text{평균}}$은 얼마인가?</h4>
+            <div class="text-xs sm:text-sm text-sky-700 font-semibold space-y-1.5">
+              <p>➔ $v = f\lambda_{\text{평균}}$</p>
+              <p class="pl-3">$= 647\,\text{Hz} \times 0.5267\,\text{m}$</p>
+              <p class="pl-3 text-emerald-700 font-bold">$= 340.77\,\text{m/s}$</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 정답 4: 결론 도출 -->
+        <div class="bg-white rounded-xl p-3.5 border border-amber-200">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-900 mb-1.5">
+            [결론 도출] 정상파를 이용하여 음파의 진행 속력을 측정하는 과정을 설명해 보자.
+          </h4>
+          <p class="text-xs sm:text-sm text-sky-800 leading-relaxed font-medium">
+            ➔ 폐관에서 특정 위치에서 두 파동의 간섭으로 인해 공명이 일어나는데, 이때 음파의 파장은 간섭 조건에 의해
+            $\lambda = 2(y_{n+1} - y_n)$이 된다. $y_n$은 공명의 위치이며, 진동수 $f$인 음파가 공기 중에서 진행하는 속력을
+            <span class="text-rose-600 font-bold">$v = 2f(y_{n+1} - y_n)$</span>으로 구할 수 있다.
+          </p>
+        </div>
+
+        <!-- 정답 5: 소통하기 -->
+        <div class="bg-white rounded-xl p-3.5 border border-amber-200">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-900 mb-1.5">
+            [소통하기] 실험실 온도를 측정하여 음파의 진행 속력을 구하고, 실험에서 측정한 음파의 속력과 비교하여 차이가 나는 까닭을 이야기해 보자.
+          </h4>
+          <div class="text-xs sm:text-sm text-slate-800 space-y-1.5 leading-relaxed">
+            <p class="font-semibold text-center py-1 bg-slate-50 rounded-lg">
+              $v = 331.5 + 0.6t$ ($t$: 섭씨 온도)
+            </p>
+            <p>
+              실험실 온도가 $22\,{}^{\circ}\text{C}$라면, 음파의 진행 속력은 다음과 같다.
+            </p>
+            <p class="font-semibold text-center py-1 bg-slate-50 rounded-lg text-blue-800">
+              $v = 331.5 + 0.6 \times 22 = 344.7\,\text{m/s}$
+            </p>
+            <p class="text-slate-700">
+              측정을 통해 얻은 값인 $340.77\,\text{m/s}$와는 약 $1.1\%$가량 길이 측정값에 의한 오차가 존재한다.
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- 토스트 메시지 박스 (alert 대체) -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+
+  <!-- ==================== JavaScript 물리 시뮬레이션 및 전역 KaTeX 엔진 ==================== -->
+  <script>
+    /**
+     * 1. 전역 KaTeX 렌더링 유틸리티
+     * 페이지 내 정적/동적 물리량 및 캔버스 오버레이 라벨을 빠르고 선명하게 렌더링합니다.
+     */
+    function renderKatexElement(el, latex, displayMode = false) {
+      if (!el) return;
+      if (window.katex) {
+        try {
+          window.katex.render(latex, el, {
+            throwOnError: false,
+            strict: false,
+            displayMode: displayMode
+          });
+        } catch (err) {
+          el.textContent = latex;
+        }
+      } else {
+        el.textContent = `$${latex}$`;
+      }
+    }
+
+    /**
+     * 토스트 메시지 표시 (alert() 미사용 원칙 준수)
+     */
+    let toastTimer = null;
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const bgClass = type === 'success'
+        ? 'bg-emerald-700 text-white'
+        : type === 'warn'
+        ? 'bg-amber-600 text-white'
+        : 'bg-slate-800 text-white';
+
+      container.innerHTML = `
+        <div class="toast-enter px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold ${bgClass} flex items-center gap-2">
+          <span>${message}</span>
+        </div>
+      `;
+      if (window.renderMathInElement) {
+        window.renderMathInElement(container, {
+          delimiters: [{ left: '$', right: '$', display: false }],
+          throwOnError: false
+        });
+      }
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        container.innerHTML = '';
+      }, 2400);
+    }
+
+    /**
+     * 2. 시뮬레이션 상태(State) 관리
+     */
+    const state = {
+      freq: 647,          // 음파의 진동수 f (Hz) - 교과서 기본값
+      waterY: 10.0,       // 관 상단(0 cm)으로부터 수면까지의 깊이 y (cm)
+      temp: 22,           // 실험실 온도 t (°C) - 교과서 기본값
+      mode: 'inquiry',    // 'inquiry' (탐구 모드) | 'demo' (시연 모드)
+      audioEnabled: false,
+      activeTrial: 0,     // 현재 선택된 실험 회차 (0, 1, 2)
+      editingCell: null,  // { row, col } 직접 수정 중인 표 셀
+      // 활동지 측정 데이터 (단위: cm)
+      records: [
+        [null, null, null],
+        [null, null, null],
+        [null, null, null]
+      ],
+      // 드래그 상태
+      isDragging: false,
+      dragOffsetY: 0,
+      phase: 0            // 정상파 애니메이션 위상
+    };
+
+    /**
+     * 3. 고등학교 교육과정 기반 물리 연산 모듈
+     */
+    function getPhysicsValues() {
+      // 온도에 따른 공기 중 음파의 이론 속력: v = 331.5 + 0.6t (m/s)
+      const vTheory = 331.5 + 0.6 * state.temp;
+      // 파장: lambda = v / f (m -> cm 변환)
+      const lambdaM = vTheory / state.freq;
+      const lambdaCm = lambdaM * 100;
+
+      // 관 내부(0 ~ 100 cm)에서 발생하는 공명 위치 y_n = (2n - 1) * lambda / 4
+      const resonances = [];
+      for (let n = 1; n <= 10; n++) {
+        const yn = ((2 * n - 1) * lambdaCm) / 4;
+        if (yn <= 100.0) {
+          resonances.push({ n, y: yn });
+        } else {
+          break;
+        }
+      }
+
+      // 현재 수면 위치(waterY)에서의 공명 세기 및 데시벨(dB) 계산
+      const gamma = 1.15; // 공명 폭 (cm)
+      let resSum = 0;
+      let nearestDist = Infinity;
+
+      for (const r of resonances) {
+        const diff = state.waterY - r.y;
+        const absDiff = Math.abs(diff);
+        if (absDiff < nearestDist) nearestDist = absDiff;
+        resSum += 1 / (1 + Math.pow(diff / gamma, 2));
+      }
+
+      // 배경 소음 48.0 dB + 공명 시 최대 +38.0 dB 증폭
+      const db = 48.0 + 38.0 * Math.min(resSum, 1.05);
+      const isResonant = nearestDist <= 1.1;
+
+      return {
+        vTheory,
+        lambdaM,
+        lambdaCm,
+        resonances,
+        resStrength: Math.min(resSum, 1.0),
+        db,
+        isResonant
+      };
+    }
+
+    /**
+     * 4. Web Audio API 음향 모듈 (실제 순음 및 공명 음량 연동)
+     */
+    let audioCtx = null;
+    let oscillator = null;
+    let gainNode = null;
+
+    function toggleAudio() {
+      const btn = document.getElementById('btn-audio-toggle');
+      const icon = document.getElementById('audio-icon');
+      const label = document.getElementById('audio-status-text');
+
+      if (!state.audioEnabled) {
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!audioCtx) {
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+
+          oscillator = audioCtx.createOscillator();
+          gainNode = audioCtx.createGain();
+
+          oscillator.type = 'sine';
+          oscillator.frequency.setValueAtTime(state.freq, audioCtx.currentTime);
+          gainNode.gain.setValueAtTime(0.02, audioCtx.currentTime);
+
+          oscillator.connect(gainNode);
+          gainNode.connect(audioCtx.destination);
+          oscillator.start();
+
+          state.audioEnabled = true;
+          updateAudioSound();
+
+          btn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-blue-600 text-white border-blue-600 shadow-sm';
+          icon.textContent = '🔊';
+          label.textContent = '소리 발생기 음향: 켜짐';
+          showToast('소리 발생기 음향이 켜졌습니다. 수면을 움직여 공명음을 확인하세요.');
+        } catch (err) {
+          showToast('브라우저 오디오를 시작할 수 없습니다.', 'warn');
+        }
+      } else {
+        if (oscillator) {
+          try {
+            oscillator.stop();
+            oscillator.disconnect();
+          } catch (e) {}
+          oscillator = null;
+        }
+        state.audioEnabled = false;
+        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200';
+        icon.textContent = '🔇';
+        label.textContent = '소리 발생기 음향: 꺼짐';
+      }
+    }
+
+    function updateAudioSound() {
+      if (!state.audioEnabled || !audioCtx || !oscillator || !gainNode) return;
+      const phys = getPhysicsValues();
+      const now = audioCtx.currentTime;
+      oscillator.frequency.setTargetAtTime(state.freq, now, 0.02);
+      // 평상시 0.025, 공명 시 최대 0.24까지 부드럽게 증폭
+      const targetGain = 0.025 + 0.215 * phys.resStrength;
+      gainNode.gain.setTargetAtTime(targetGain, now, 0.03);
+    }
+
+    /**
+     * 5. HTML5 Canvas + KaTeX Overlay 가상 실험 장치 렌더링
+     */
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+    const overlay = document.getElementById('katex-overlay');
+    const overlayCache = new Map();
+
+    // 캔버스 레이아웃 기하 좌표 계산 (반응형 크기 대응)
+    function getLayoutMetrics(w, h) {
+      const tubeTop = 108;
+      const tubeBottom = h - 78;
+      const tubeHeight = tubeBottom - tubeTop;
+      const tubeCenterX = w * 0.44;
+      const tubeWidth = Math.min(46, w * 0.11);
+
+      const reservoirX = w * 0.77;
+      const reservoirWidth = Math.min(64, w * 0.15);
+      const reservoirHeight = 115;
+
+      const waterPixelY = tubeTop + (state.waterY / 100) * tubeHeight;
+
+      return {
+        w,
+        h,
+        tubeTop,
+        tubeBottom,
+        tubeHeight,
+        tubeCenterX,
+        tubeWidth,
+        reservoirX,
+        reservoirWidth,
+        reservoirHeight,
+        waterPixelY
+      };
+    }
+
+    // KaTeX 오버레이 요소 생성 또는 좌표·수식 동기화
+    function syncOverlayBadge(key, x, y, latex, className = 'overlay-badge katex-xs text-slate-700') {
+      let el = overlayCache.get(key);
+      if (!el) {
+        el = document.createElement('div');
+        overlay.appendChild(el);
+        overlayCache.set(key, el);
+      }
+      el.style.display = 'block';
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.className = className;
+
+      if (el.dataset.latex !== latex) {
+        el.dataset.latex = latex;
+        renderKatexElement(el, latex);
+      }
+    }
+
+    function hideOverlayByPrefix(prefix) {
+      for (const [key, el] of overlayCache.entries()) {
+        if (key.startsWith(prefix)) {
+          el.style.display = 'none';
+        }
+      }
+    }
+
+    function renderScene() {
+      const container = document.getElementById('canvas-container');
+      const rect = container.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = rect.width;
+      const h = rect.height;
+
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const m = getLayoutMetrics(w, h);
+      const phys = getPhysicsValues();
+
+      // (1) 실험실 테이블 바닥
+      const tableY = h - 32;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(16, tableY, w - 32, 14);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(16, tableY);
+      ctx.lineTo(w - 16, tableY);
+      ctx.stroke();
+
+      // (2) 스탠드 기둥 및 받침대
+      const standX = m.tubeCenterX - m.tubeWidth / 2 - 48;
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(standX - 30, tableY - 12, 96, 12, 4);
+      ctx.fill();
+
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(standX - 3, 46, 6, tableY - 58);
+
+      // 상단/하단 클램프
+      [m.tubeTop + 26, m.tubeBottom - 36].forEach((cy) => {
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(standX - 6, cy - 5, m.tubeCenterX - m.tubeWidth / 2 - standX + 6, 10);
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(standX, cy, 7, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // (3) 좌측 하단 소리 발생기 본체 & 스피커 연결선
+      const genW = Math.min(116, w * 0.25);
+      const genH = 54;
+      const genX = Math.max(20, standX - genW - 14);
+      const genY = tableY - genH;
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(genX, genY, genW, genH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // 소리 발생기 상단 라벨 및 KaTeX 진동수 표시
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('소리 발생기', genX + genW / 2, genY + 17);
+
+      // LED 표시등
+      ctx.fillStyle = state.audioEnabled ? '#22c55e' : '#94a3b8';
+      ctx.beginPath();
+      ctx.arc(genX + 14, genY + 13, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      syncOverlayBadge(
+        'gen-freq',
+        genX + genW / 2,
+        genY + 37,
+        `f = ${state.freq}\\,\\text{Hz}`,
+        'overlay-badge katex-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200'
+      );
+
+      // 상단 스피커 유닛
+      const spkY = m.tubeTop - 28;
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(m.tubeCenterX - 20, spkY - 12, 40, 14, 4);
+      ctx.fill();
+      // 스피커 진동판
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.moveTo(m.tubeCenterX - 16, spkY + 2);
+      ctx.lineTo(m.tubeCenterX + 16, spkY + 2);
+      ctx.lineTo(m.tubeCenterX + 11, spkY + 9);
+      ctx.lineTo(m.tubeCenterX - 11, spkY + 9);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('스피커', m.tubeCenterX + 26, spkY);
+
+      // 소리 발생기 ↔ 스피커 연결 케이블
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(genX + genW * 0.35, genY);
+      ctx.bezierCurveTo(genX + genW * 0.35, 32, m.tubeCenterX, 24, m.tubeCenterX, spkY - 12);
+      ctx.stroke();
+
+      // (4) 하단 고무 호스 (유리관 하단 ↔ 물통 하단)
+      const hoseStartX = m.tubeCenterX;
+      const hoseStartY = m.tubeBottom + 10;
+      const resBottomY = m.waterPixelY + m.reservoirHeight * 0.52;
+      const hoseEndX = m.reservoirX;
+      const hoseEndY = resBottomY + 8;
+      const sagY = Math.max(tableY - 8, Math.max(hoseStartY, hoseEndY) + 26);
+
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hoseStartX, hoseStartY);
+      ctx.bezierCurveTo(hoseStartX, sagY, hoseEndX, sagY, hoseEndX, hoseEndY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(hoseStartX, hoseStartY);
+      ctx.bezierCurveTo(hoseStartX, sagY, hoseEndX, sagY, hoseEndX, hoseEndY);
+      ctx.stroke();
+
+      // (5) 수직 유리관 (공기 기둥 + 파란색 물기둥)
+      const tubeLeft = m.tubeCenterX - m.tubeWidth / 2;
+      const tubeRight = m.tubeCenterX + m.tubeWidth / 2;
+
+      // 유리관 내부 배경
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.75)';
+      ctx.fillRect(tubeLeft, m.tubeTop, m.tubeWidth, m.tubeHeight);
+
+      // 물기둥 (waterPixelY ~ tubeBottom)
+      const waterH = Math.max(0, m.tubeBottom - m.waterPixelY);
+      const waterGrad = ctx.createLinearGradient(tubeLeft, m.waterPixelY, tubeRight, m.waterPixelY);
+      waterGrad.addColorStop(0, '#0284c7');
+      waterGrad.addColorStop(0.35, '#38bdf8');
+      waterGrad.addColorStop(1, '#0369a1');
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(tubeLeft + 1, m.waterPixelY, m.tubeWidth - 2, waterH);
+
+      // 수면 메니스커스 하이라이트
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(tubeLeft + 2, m.waterPixelY + 1);
+      ctx.lineTo(tubeRight - 2, m.waterPixelY + 1);
+      ctx.stroke();
+
+      // 유리관 외벽 테두리 및 하단 노즐
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(tubeLeft, m.tubeTop, m.tubeWidth, m.tubeHeight);
+
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.roundRect(m.tubeCenterX - 6, m.tubeBottom, 12, 12, 3);
+      ctx.fill();
+
+      // (6) 유리관 눈금 (0 cm ~ 100 cm) 및 KaTeX 라벨
+      for (let cm = 0; cm <= 100; cm += 2) {
+        const py = m.tubeTop + (cm / 100) * m.tubeHeight;
+        const isMajor = cm % 10 === 0;
+        const isMid = cm % 5 === 0 && !isMajor;
+        const tickLen = isMajor ? 10 : isMid ? 6 : 3.5;
+
+        ctx.strokeStyle = isMajor ? '#1e293b' : '#64748b';
+        ctx.lineWidth = isMajor ? 1.4 : 0.9;
+        ctx.beginPath();
+        ctx.moveTo(tubeLeft, py);
+        ctx.lineTo(tubeLeft + tickLen, py);
+        ctx.stroke();
+
+        if (isMajor) {
+          syncOverlayBadge(
+            `tick-${cm}`,
+            tubeLeft - 24,
+            py,
+            `${cm}\\,\\text{cm}`,
+            'overlay-badge katex-xs text-slate-600 font-medium'
+          );
+        }
+      }
+
+      // 현재 수면 위치(y) 표시 화살표 및 KaTeX 배지
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(tubeRight, m.waterPixelY);
+      ctx.lineTo(m.reservoirX - m.reservoirWidth / 2, m.waterPixelY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      syncOverlayBadge(
+        'current-water-y',
+        tubeRight + 48,
+        m.waterPixelY - 12,
+        `y = ${state.waterY.toFixed(1)}\\,\\text{cm}`,
+        'overlay-badge katex-xs font-bold text-sky-900 bg-sky-100/95 px-2 py-0.5 rounded-md border border-sky-300 shadow-sm'
+      );
+
+      // (7) 시연 모드: 공기 기둥 내부 정상파 파형 및 공명 위치 표시
+      hideOverlayByPrefix('demo-');
+      if (state.mode === 'demo') {
+        // 이론 공명 위치 점선 표시 (y_1, y_2, y_3 ...)
+        phys.resonances.forEach((r) => {
+          const ry = m.tubeTop + (r.y / 100) * m.tubeHeight;
+          ctx.strokeStyle = 'rgba(225, 29, 72, 0.7)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(tubeLeft - 6, ry);
+          ctx.lineTo(tubeRight + 14, ry);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          syncOverlayBadge(
+            `demo-res-${r.n}`,
+            tubeRight + 48,
+            ry + (Math.abs(ry - m.waterPixelY) < 18 ? 14 : 0),
+            `y_${r.n} = ${r.y.toFixed(1)}\\,\\text{cm}`,
+            'overlay-badge katex-xs font-bold text-rose-700 bg-rose-50/95 px-1.5 py-0.5 rounded border border-rose-200'
+          );
+        });
+
+        // 공기 기둥(tubeTop ~ waterPixelY) 내부 정상파 파형 렌더링
+        const airHeightPx = m.waterPixelY - m.tubeTop;
+        if (airHeightPx > 4) {
+          const k = (2 * Math.PI) / phys.lambdaCm;
+          const ampScale = (m.tubeWidth * 0.42) * (0.22 + 0.78 * phys.resStrength);
+          const osc = Math.cos(state.phase);
+
+          // 포락선 (+ / -) 및 현재 진동 파형
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(tubeLeft + 1, m.tubeTop, m.tubeWidth - 2, airHeightPx);
+          ctx.clip();
+
+          // 반투명 포락선 영역
+          ctx.fillStyle = phys.isResonant ? 'rgba(225, 29, 72, 0.16)' : 'rgba(79, 70, 229, 0.14)';
+          ctx.beginPath();
+          for (let py = m.tubeTop; py <= m.waterPixelY; py += 2) {
+            const yCm = ((py - m.tubeTop) / m.tubeHeight) * 100;
+            const env = Math.sin(k * (state.waterY - yCm)) * ampScale;
+            const x = m.tubeCenterX + env;
+            if (py === m.tubeTop) ctx.moveTo(x, py);
+            else ctx.lineTo(x, py);
+          }
+          for (let py = m.waterPixelY; py >= m.tubeTop; py -= 2) {
+            const yCm = ((py - m.tubeTop) / m.tubeHeight) * 100;
+            const env = -Math.sin(k * (state.waterY - yCm)) * ampScale;
+            const x = m.tubeCenterX + env;
+            ctx.lineTo(x, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+
+          // 진동하는 정상파 곡선 1 & 2
+          [1, -1].forEach((dir, idx) => {
+            ctx.strokeStyle = phys.isResonant
+              ? (idx === 0 ? '#e11d48' : 'rgba(225, 29, 72, 0.45)')
+              : (idx === 0 ? '#4f46e5' : 'rgba(79, 70, 229, 0.45)');
+            ctx.lineWidth = idx === 0 ? 2.2 : 1.5;
+            ctx.beginPath();
+            for (let py = m.tubeTop; py <= m.waterPixelY; py += 2) {
+              const yCm = ((py - m.tubeTop) / m.tubeHeight) * 100;
+              const disp = dir * Math.sin(k * (state.waterY - yCm)) * ampScale * osc;
+              const x = m.tubeCenterX + disp;
+              if (py === m.tubeTop) ctx.moveTo(x, py);
+              else ctx.lineTo(x, py);
+            }
+            ctx.stroke();
+          });
+
+          ctx.restore();
+
+          // 수면(마디) 점 표시
+          ctx.fillStyle = '#e11d48';
+          ctx.beginPath();
+          ctx.arc(m.tubeCenterX, m.waterPixelY, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // (8) 우측 드래그 가능한 물통 (Reservoir)
+      const resTopY = m.waterPixelY - m.reservoirHeight * 0.48;
+      const resLeft = m.reservoirX - m.reservoirWidth / 2;
+
+      // 손잡이 고리
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(m.reservoirX, resTopY, m.reservoirWidth * 0.36, Math.PI, 0);
+      ctx.stroke();
+
+      // 물통 외곽
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.strokeStyle = state.isDragging ? '#2563eb' : '#475569';
+      ctx.lineWidth = state.isDragging ? 2.5 : 2;
+      ctx.beginPath();
+      ctx.roundRect(resLeft, resTopY, m.reservoirWidth, m.reservoirHeight, [4, 4, 14, 14]);
+      ctx.fill();
+      ctx.stroke();
+
+      // 물통 내부 파란색 물 (수면 높이가 관 내부 수면과 일치)
+      const resWaterH = Math.max(8, resTopY + m.reservoirHeight - m.waterPixelY);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(resLeft + 1.5, resTopY + 1.5, m.reservoirWidth - 3, m.reservoirHeight - 3, [3, 3, 12, 12]);
+      ctx.clip();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(resLeft, m.waterPixelY, m.reservoirWidth, resWaterH);
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(resLeft, m.waterPixelY);
+      ctx.lineTo(resLeft + m.reservoirWidth, m.waterPixelY);
+      ctx.stroke();
+      ctx.restore();
+
+      // 물통 드래그 안내 라벨
+      const handleTopY = resTopY - m.reservoirWidth * 0.36;
+      ctx.fillStyle = state.isDragging ? '#1d4ed8' : '#334155';
+      ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('물통 (드래그)', m.reservoirX, handleTopY - 18);
+      ctx.font = '10px "Noto Sans KR", sans-serif';
+      ctx.fillStyle = '#64748b';
+      ctx.fillText('↕ 위아래 이동', m.reservoirX, handleTopY - 5);
+
+      // (9) 좌측 상단 스마트 기기 (소리 측정 앱)
+      const phoneW = Math.min(126, w * 0.27);
+      const phoneH = 112;
+      const phoneX = Math.max(14, tubeLeft - phoneW - 46);
+      const phoneY = m.tubeTop - 8;
+
+      // 스마트폰 외곽 프레임
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 14);
+      ctx.fill();
+
+      // 스마트폰 화면
+      ctx.fillStyle = phys.isResonant ? '#fff1f2' : '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(phoneX + 5, phoneY + 10, phoneW - 10, phoneH - 20, 9);
+      ctx.fill();
+
+      // 앱 상단 타이틀
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('📱 소리 측정 앱', phoneX + phoneW / 2, phoneY + 23);
+
+      // 데시벨 막대 게이지
+      const barMaxW = phoneW - 24;
+      const barRatio = Math.min(1, Math.max(0, (phys.db - 40) / 50));
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.roundRect(phoneX + 12, phoneY + 58, barMaxW, 10, 5);
+      ctx.fill();
+
+      ctx.fillStyle = phys.isResonant ? '#e11d48' : '#0284c7';
+      ctx.beginPath();
+      ctx.roundRect(phoneX + 12, phoneY + 58, barMaxW * barRatio, 10, 5);
+      ctx.fill();
+
+      // 상태 텍스트
+      ctx.fillStyle = phys.isResonant ? '#be123c' : '#64748b';
+      ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+      ctx.fillText(
+        phys.isResonant ? '★ 공명 피크 도달!' : '수면을 이동해 탐색',
+        phoneX + phoneW / 2,
+        phoneY + 83
+      );
+
+      // 스마트폰 화면 내 실시간 데시벨 수치 KaTeX 오버레이
+      syncOverlayBadge(
+        'phone-db',
+        phoneX + phoneW / 2,
+        phoneY + 42,
+        `L = ${phys.db.toFixed(1)}\\,\\text{dB}`,
+        `overlay-badge katex-sm font-bold ${phys.isResonant ? 'text-rose-700' : 'text-slate-900'}`
+      );
+
+      // 상단 공명 상태 배지 동기화
+      const resBadge = document.getElementById('resonance-indicator-badge');
+      if (phys.isResonant) {
+        resBadge.classList.remove('hidden');
+      } else {
+        resBadge.classList.add('hidden');
+      }
+
+      ctx.restore();
+    }
+
+    // 애니메이션 루프 (시연 모드 정상파 진동 및 캔버스 갱신)
+    function animateLoop() {
+      state.phase += 0.16;
+      renderScene();
+      requestAnimationFrame(animateLoop);
+    }
+
+    /**
+     * 6. 물통 마우스/터치 드래그 인터랙션
+     */
+    function getPointerPos(evt) {
+      const rect = canvas.getBoundingClientRect();
+      if (evt.touches && evt.touches.length > 0) {
+        return {
+          x: evt.touches[0].clientX - rect.left,
+          y: evt.touches[0].clientY - rect.top
+        };
+      }
+      return {
+        x: evt.clientX - rect.left,
+        y: evt.clientY - rect.top
+      };
+    }
+
+    function handlePointerDown(evt) {
+      const pos = getPointerPos(evt);
+      const rect = canvas.getBoundingClientRect();
+      const m = getLayoutMetrics(rect.width, rect.height);
+
+      const resTopY = m.waterPixelY - m.reservoirHeight * 0.48 - 25;
+      const resBottomY = resTopY + m.reservoirHeight + 35;
+      const resLeft = m.reservoirX - m.reservoirWidth / 2 - 18;
+      const resRight = m.reservoirX + m.reservoirWidth / 2 + 18;
+
+      // 물통 영역 또는 유리관 수면 부근 클릭 시 드래그 시작
+      const inReservoir = pos.x >= resLeft && pos.x <= resRight && pos.y >= resTopY && pos.y <= resBottomY;
+      const inTube = Math.abs(pos.x - m.tubeCenterX) <= m.tubeWidth && pos.y >= m.tubeTop - 10 && pos.y <= m.tubeBottom + 10;
+
+      if (inReservoir || inTube) {
+        state.isDragging = true;
+        state.dragOffsetY = inReservoir ? (pos.y - m.waterPixelY) : 0;
+        canvas.style.cursor = 'grabbing';
+        if (evt.cancelable) evt.preventDefault();
+      }
+    }
+
+    function handlePointerMove(evt) {
+      const pos = getPointerPos(evt);
+      const rect = canvas.getBoundingClientRect();
+      const m = getLayoutMetrics(rect.width, rect.height);
+
+      if (!state.isDragging) {
+        const resTopY = m.waterPixelY - m.reservoirHeight * 0.48 - 25;
+        const resBottomY = resTopY + m.reservoirHeight + 35;
+        const resLeft = m.reservoirX - m.reservoirWidth / 2 - 18;
+        const resRight = m.reservoirX + m.reservoirWidth / 2 + 18;
+        const hoverRes = pos.x >= resLeft && pos.x <= resRight && pos.y >= resTopY && pos.y <= resBottomY;
+        canvas.style.cursor = hoverRes ? 'grab' : 'default';
+        return;
+      }
+
+      if (evt.cancelable) evt.preventDefault();
+      const targetPixelY = pos.y - state.dragOffsetY;
+      let newY = ((targetPixelY - m.tubeTop) / m.tubeHeight) * 100;
+      newY = Math.max(0, Math.min(100, Math.round(newY * 2) / 2)); // 0.5 cm 단위 스냅
+      setWaterY(newY);
+    }
+
+    function handlePointerUp() {
+      if (state.isDragging) {
+        state.isDragging = false;
+        canvas.style.cursor = 'grab';
+      }
+    }
+
+    /**
+     * 7. 물리량 제어 및 UI/활동지 동기화
+     */
+    function setFrequency(val) {
+      state.freq = Math.max(450, Math.min(1000, Math.round(val)));
+      document.getElementById('slider-freq').value = state.freq;
+      renderKatexElement(document.getElementById('val-freq'), `${state.freq}\\,\\text{Hz}`);
+      renderKatexElement(document.getElementById('table-freq-katex'), `${state.freq}\\,\\text{Hz}`);
+      updateAudioSound();
+      updateCalculations();
+    }
+
+    function setWaterY(val) {
+      state.waterY = Math.max(0, Math.min(100, Number(val)));
+      document.getElementById('slider-y').value = state.waterY;
+      const yMeters = (state.waterY / 100).toFixed(3);
+      renderKatexElement(
+        document.getElementById('val-y'),
+        `${state.waterY.toFixed(1)}\\,\\text{cm}\\;(${yMeters}\\,\\text{m})`
+      );
+      updateAudioSound();
+    }
+
+    function setTemperature(val) {
+      state.temp = Math.max(0, Math.min(40, Math.round(val)));
+      document.getElementById('slider-temp').value = state.temp;
+      renderKatexElement(document.getElementById('val-temp'), `${state.temp}\\,{}^{\\circ}\\text{C}`);
+      updateAudioSound();
+      updateCalculations();
+    }
+
+    /**
+     * 활동지 표 렌더링 (모든 숫자 및 단위에 KaTeX 적용)
+     */
+    function renderWorksheetTable() {
+      const tbody = document.getElementById('worksheet-tbody');
+      tbody.innerHTML = '';
+
+      for (let r = 0; r < 3; r++) {
+        const tr = document.createElement('tr');
+        const isSelectedRow = state.activeTrial === r;
+        tr.className = isSelectedRow ? 'bg-indigo-50/40' : 'hover:bg-slate-50';
+
+        // 실험 횟수 셀
+        const tdTrial = document.createElement('td');
+        tdTrial.className = 'py-2 px-2 border-r border-slate-300 font-bold text-slate-900 cursor-pointer';
+        tdTrial.textContent = `${r + 1}`;
+        tdTrial.title = `${r + 1}회 실험 선택`;
+        tdTrial.addEventListener('click', () => selectTrial(r));
+        tr.appendChild(tdTrial);
+
+        // y1, y2, y3 측정값 셀
+        for (let c = 0; c < 3; c++) {
+          const td = document.createElement('td');
+          td.className = 'py-2 px-2 border-r border-slate-300 cursor-pointer hover:bg-blue-50/60 transition';
+
+          if (state.editingCell && state.editingCell.row === r && state.editingCell.col === c) {
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.step = '0.1';
+            input.min = '0';
+            input.max = '100';
+            input.value = state.records[r][c] !== null ? state.records[r][c] : '';
+            input.className = 'w-16 px-1.5 py-0.5 text-center border border-blue-500 rounded bg-white text-slate-900 font-semibold focus:outline-none';
+
+            const commitEdit = () => {
+              const parsed = parseFloat(input.value);
+              state.records[r][c] = !isNaN(parsed) && parsed >= 0 && parsed <= 100 ? Number(parsed.toFixed(2)) : null;
+              state.editingCell = null;
+              renderWorksheetTable();
+              updateCalculations();
+            };
+
+            input.addEventListener('blur', commitEdit);
+            input.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') commitEdit();
+              if (e.key === 'Escape') {
+                state.editingCell = null;
+                renderWorksheetTable();
+              }
+            });
+
+            td.appendChild(input);
+            setTimeout(() => input.focus(), 0);
+          } else {
+            const val = state.records[r][c];
+            const span = document.createElement('span');
+            if (val !== null) {
+              span.className = 'font-semibold text-sky-700';
+              const displayStr = Number.isInteger(val) ? `${val}` : `${val.toFixed(1)}`;
+              renderKatexElement(span, `${displayStr}\\,\\text{cm}`);
+            } else {
+              span.className = 'text-slate-400 text-xs';
+              span.textContent = '—';
+            }
+            td.appendChild(span);
+
+            td.addEventListener('click', () => {
+              state.activeTrial = r;
+              updateTrialButtons();
+              state.editingCell = { row: r, col: c };
+              renderWorksheetTable();
+            });
+          }
+
+          tr.appendChild(td);
+        }
+
+        // 회차별 산출 파장 lambda_i = ((2(y2-y1) + 2(y3-y2)) / 2) = y3 - y1
+        const tdLambda = document.createElement('td');
+        tdLambda.className = 'py-2 px-2 bg-blue-50/40 font-bold text-blue-800';
+        const [y1, y2, y3] = state.records[r];
+        const spanLambda = document.createElement('span');
+
+        if (y1 !== null && y2 !== null && y3 !== null && y3 > y1) {
+          const lambdaRow = y3 - y1;
+          const formatted = Number.isInteger(lambdaRow) ? `${lambdaRow}` : `${lambdaRow.toFixed(2)}`;
+          renderKatexElement(spanLambda, `${formatted}\\,\\text{cm}`);
+        } else {
+          spanLambda.className = 'text-slate-400 font-normal';
+          spanLambda.textContent = '—';
+        }
+        tdLambda.appendChild(spanLambda);
+        tr.appendChild(tdLambda);
+
+        tbody.appendChild(tr);
+      }
+    }
+
+    /**
+     * 활동지 2번(파장의 평균값), 3번(음파의 진행 속력), 소통하기 실시간 계산 및 KaTeX 출력
+     */
+    function updateCalculations() {
+      const validLambdas = [];
+      for (let r = 0; r < 3; r++) {
+        const [y1, y2, y3] = state.records[r];
+        if (y1 !== null && y2 !== null && y3 !== null && y3 > y1) {
+          validLambdas.push(y3 - y1);
+        }
+      }
+
+      const lambdaAvgEl = document.getElementById('calc-lambda-avg');
+      const speedVEl = document.getElementById('calc-speed-v');
+      const tempCompareEl = document.getElementById('calc-temp-compare');
+
+      const vTheory = 331.5 + 0.6 * state.temp;
+
+      if (validLambdas.length > 0) {
+        const sum = validLambdas.reduce((acc, v) => acc + v, 0);
+        const avgCm = sum / validLambdas.length;
+        const avgM = avgCm / 100;
+        // 교과서 방식대로 소수점 넷째 자리(m) 반올림 표시 및 계산
+        const avgMRounded = Number(avgM.toFixed(4));
+        const measuredV = state.freq * avgMRounded;
+
+        renderKatexElement(
+          lambdaAvgEl,
+          `\\lambda_{\\text{평균}} = ${avgCm.toFixed(2)}\\,\\text{cm}\\;(${avgMRounded.toFixed(4)}\\,\\text{m})`
+        );
+
+        renderKatexElement(
+          speedVEl,
+          `v = ${state.freq}\\,\\text{Hz} \\times ${avgMRounded.toFixed(4)}\\,\\text{m} = ${measuredV.toFixed(2)}\\,\\text{m/s}`
+        );
+
+        const errorPct = (Math.abs(measuredV - vTheory) / vTheory) * 100;
+        tempCompareEl.innerHTML = `
+          현재 온도 <span id="kt-cmp-t"></span>에서의 이론 속력은
+          <span id="kt-cmp-vth" class="font-semibold text-blue-800"></span>이며,
+          실험 측정값 <span id="kt-cmp-vm" class="font-semibold text-emerald-800"></span>와
+          약 <span id="kt-cmp-err" class="font-semibold text-slate-900"></span>의 상대 오차가 있습니다.
+        `;
+        renderKatexElement(document.getElementById('kt-cmp-t'), `t = ${state.temp}\\,{}^{\\circ}\\text{C}`);
+        renderKatexElement(
+          document.getElementById('kt-cmp-vth'),
+          `v_{\\text{이론}} = 331.5 + 0.6 \\times ${state.temp} = ${vTheory.toFixed(1)}\\,\\text{m/s}`
+        );
+        renderKatexElement(document.getElementById('kt-cmp-vm'), `v = ${measuredV.toFixed(2)}\\,\\text{m/s}`);
+        renderKatexElement(document.getElementById('kt-cmp-err'), `${errorPct.toFixed(1)}\\%`);
+      } else {
+        lambdaAvgEl.innerHTML = `<span class="text-xs text-slate-500 font-normal">표에 공명 위치를 기록하면 계산됩니다.</span>`;
+        speedVEl.innerHTML = `<span class="text-xs text-slate-500 font-normal">파장의 평균값이 구해지면 계산됩니다.</span>`;
+        tempCompareEl.innerHTML = `
+          현재 온도 <span id="kt-only-t"></span>일 때 공기 중 음파의 이론 속력은
+          <span id="kt-only-v" class="font-semibold text-blue-800"></span>입니다.
+        `;
+        renderKatexElement(document.getElementById('kt-only-t'), `t = ${state.temp}\\,{}^{\\circ}\\text{C}`);
+        renderKatexElement(
+          document.getElementById('kt-only-v'),
+          `v = 331.5 + 0.6 \\times ${state.temp} = ${vTheory.toFixed(1)}\\,\\text{m/s}`
+        );
+      }
+    }
+
+    function selectTrial(idx) {
+      state.activeTrial = idx;
+      updateTrialButtons();
+      renderWorksheetTable();
+    }
+
+    function updateTrialButtons() {
+      document.querySelectorAll('.trial-select-btn').forEach((btn) => {
+        const idx = Number(btn.dataset.trial);
+        if (idx === state.activeTrial) {
+          btn.className = 'trial-select-btn px-2.5 py-1 rounded-md text-xs font-bold bg-indigo-600 text-white';
+        } else {
+          btn.className = 'trial-select-btn px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 hover:text-indigo-700';
+        }
+      });
+    }
+
+    /**
+     * 8. 이벤트 리스너 초기화
+     */
+    function initEvents() {
+      // 모드 전환 (탐구 모드 vs 시연 모드)
+      const btnInquiry = document.getElementById('btn-mode-inquiry');
+      const btnDemo = document.getElementById('btn-mode-demo');
+      const modeDesc = document.getElementById('mode-description-text');
+
+      btnInquiry.addEventListener('click', () => {
+        state.mode = 'inquiry';
+        btnInquiry.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-blue-700 shadow-sm';
+        btnDemo.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+        modeDesc.innerHTML = '현재 <strong>탐구 모드</strong>: 소리 세기($\\text{dB}$)가 최대가 되는 지점을 찾아보세요.';
+        if (window.renderMathInElement) {
+          window.renderMathInElement(modeDesc, { delimiters: [{ left: '$', right: '$', display: false }], throwOnError: false });
+        }
+      });
+
+      btnDemo.addEventListener('click', () => {
+        state.mode = 'demo';
+        btnDemo.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-rose-700 shadow-sm';
+        btnInquiry.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+        modeDesc.innerHTML = '현재 <strong>시연 모드</strong>: 공기 기둥 내 정상파 파형과 공명 위치($y_1, y_2, y_3$)가 표시됩니다.';
+        if (window.renderMathInElement) {
+          window.renderMathInElement(modeDesc, { delimiters: [{ left: '$', right: '$', display: false }], throwOnError: false });
+        }
+      });
+
+      // 교과서 예시 데이터 입력 프리셋 버튼
+      document.getElementById('btn-load-preset').addEventListener('click', () => {
+        setFrequency(647);
+        setTemperature(22);
+        state.records = [
+          [12, 36, 64],
+          [13, 39, 66],
+          [12, 37, 65]
+        ];
+        state.editingCell = null;
+        renderWorksheetTable();
+        updateCalculations();
+        showToast('교과서 예시 데이터($f = 647\\,\\text{Hz},\\; t = 22\\,{}^{\\circ}\\text{C}$)가 입력되었습니다.', 'success');
+      });
+
+      // 정답 보기 토글
+      const answerPanel = document.getElementById('answer-panel');
+      const answerLabel = document.getElementById('btn-answer-label');
+      const toggleAnswer = () => {
+        const isHidden = answerPanel.classList.contains('hidden');
+        if (isHidden) {
+          answerPanel.classList.remove('hidden');
+          answerLabel.textContent = '정답 닫기';
+          answerPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else {
+          answerPanel.classList.add('hidden');
+          answerLabel.textContent = '정답 보기';
+        }
+      };
+      document.getElementById('btn-toggle-answer').addEventListener('click', toggleAnswer);
+      document.getElementById('btn-close-answer').addEventListener('click', toggleAnswer);
+
+      // 오디오 토글
+      document.getElementById('btn-audio-toggle').addEventListener('click', toggleAudio);
+
+      // 물리량 슬라이더 및 미세 조정 버튼
+      document.getElementById('slider-freq').addEventListener('input', (e) => setFrequency(Number(e.target.value)));
+      document.getElementById('btn-freq-down').addEventListener('click', () => setFrequency(state.freq - 1));
+      document.getElementById('btn-freq-up').addEventListener('click', () => setFrequency(state.freq + 1));
+
+      document.getElementById('slider-y').addEventListener('input', (e) => setWaterY(Number(e.target.value)));
+      document.getElementById('btn-y-down').addEventListener('click', () => setWaterY(state.waterY - 0.5));
+      document.getElementById('btn-y-up').addEventListener('click', () => setWaterY(state.waterY + 0.5));
+
+      document.getElementById('slider-temp').addEventListener('input', (e) => setTemperature(Number(e.target.value)));
+      document.getElementById('btn-temp-down').addEventListener('click', () => setTemperature(state.temp - 1));
+      document.getElementById('btn-temp-up').addEventListener('click', () => setTemperature(state.temp + 1));
+
+      // 기본값 복원
+      document.getElementById('btn-reset-params').addEventListener('click', () => {
+        setFrequency(647);
+        setTemperature(22);
+        setWaterY(10.0);
+        showToast('기본 실험 환경($f = 647\\,\\text{Hz},\\; t = 22\\,{}^{\\circ}\\text{C}$)으로 복원되었습니다.');
+      });
+
+      // 실험 회차 선택 및 빠른 기록 버튼
+      document.querySelectorAll('.trial-select-btn').forEach((btn) => {
+        btn.addEventListener('click', () => selectTrial(Number(btn.dataset.trial)));
+      });
+
+      document.querySelectorAll('.record-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const col = Number(btn.dataset.col);
+          state.records[state.activeTrial][col] = Number(state.waterY.toFixed(1));
+          state.editingCell = null;
+          renderWorksheetTable();
+          updateCalculations();
+          showToast(`${state.activeTrial + 1}회 실험의 $y_${col + 1}$에 $${state.waterY.toFixed(1)}\\,\\text{cm}$가 기록되었습니다.`, 'success');
+        });
+      });
+
+      // 기록 초기화
+      document.getElementById('btn-clear-table').addEventListener('click', () => {
+        state.records = [
+          [null, null, null],
+          [null, null, null],
+          [null, null, null]
+        ];
+        state.editingCell = null;
+        renderWorksheetTable();
+        updateCalculations();
+        showToast('활동지 측정 기록이 초기화되었습니다.');
+      });
+
+      // 캔버스 드래그(마우스 + 터치) 이벤트
+      canvas.addEventListener('mousedown', handlePointerDown);
+      window.addEventListener('mousemove', handlePointerMove);
+      window.addEventListener('mouseup', handlePointerUp);
+
+      canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+      window.addEventListener('touchmove', handlePointerMove, { passive: false });
+      window.addEventListener('touchend', handlePointerUp);
+    }
+
+    /**
+     * 9. 페이지 로드 완료 시 초기화 실행
+     */
+    window.addEventListener('load', () => {
+      // 정적 DOM 내 모든 $ ... $, $$ ... $$ KaTeX 변환
+      if (window.renderMathInElement) {
+        window.renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+
+      initEvents();
+      setFrequency(647);
+      setWaterY(10.0);
+      setTemperature(22);
+      renderWorksheetTable();
+      updateCalculations();
+      animateLoop();
+    });
+  </script>
+</body>
+</html>
